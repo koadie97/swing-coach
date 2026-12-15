@@ -162,7 +162,7 @@ function load(f) {
   timer = setTimeout(() => {
     if (ready || video !== v) return;
     v.play().then(() => v.pause()).catch(() => {}); // last nudge for Safari
-    timer = setTimeout(() => fail("The video is taking a long time to open. Trim it to just the swing in the Photos app and try again."), 6000);
+    timer = setTimeout(() => { if (!ready && video === v) $("msg").textContent = "Still opening the video… If nothing happens, trim it to just the swing in the Photos app and try again."; }, 6000);
   }, 4000);
   v.src = url; v.load();
 }
