@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swing coach</title>
+<meta name="claude:search" content="A golf swing analyser. Upload a phone video of a swing filmed from behind, and the page tracks your body in the browser, draws lines on your arms, back and legs, and shows live spine lean, knee bend, hip turn, head movement and tempo in a dark side panel with green, yellow and red marks. You can export the coach video.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0f3d2e,#08201a);--ink:#f4f7f2;--card:light-dark(#14503c,#0e2e25);--line:light-dark(#1f6a51,#1b4a3c);--acc:#ffd60a;--good:#34c759;--mid:#ffd60a;--bad:#ff453a;--muted:#a9c3b8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:800 clamp(36px,6vw,52px)/1.05 "Barlow Condensed",Inter,sans-serif;margin:0}
+h2{font:800 28px/1.1 "Barlow Condensed",Inter,sans-serif;margin:0 0 12px}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between;margin-bottom:20px}
+header p{margin:0;color:var(--muted);max-width:60ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.stage{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:1080/1350;margin-inline:auto;width:min(100%,calc(82vh * 1080 / 1350))}
+.stage canvas{width:100%;height:100%;display:block}
+.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,#1d6b50,#0a271f 70%);cursor:pointer}
+.drop.over{outline:3px dashed var(--acc);outline-offset:-14px}
+.drop b{display:block;font:800 34px/1.05 "Barlow Condensed",sans-serif;margin:14px 0 6px}
+.drop span{color:var(--muted)}
+.ball{width:84px;height:84px;border-radius:50%;margin:0 auto;background:radial-gradient(circle at 35% 30%,#fff,#dfe5e1 55%,#aab4ae);box-shadow:0 14px 30px #0007}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input[type=number],select{background:#0006;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:84px}
+select{width:auto}
+button{min-height:44px;border-radius:12px;border:0;padding:10px 16px;font-weight:600;background:#ffffff1a;cursor:pointer}
+button.main{background:var(--acc);color:#111}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.field{margin-bottom:16px}
+.bar{height:10px;border-radius:6px;background:#0006;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.small{font-size:13px;color:var(--muted)}
+.ctl{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--acc);height:44px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--muted);font-weight:600}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.ev{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.ev button{font-size:14px;padding:8px}
+.msg{min-height:1.5em}
+.hide{display:none!important}
+section{margin-top:20px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Swing coach</h1><p>Drop in a phone video of one golf swing filmed from behind (down the line). It tracks your body right here in the browser, scores the swing and makes a coach video.</p></div>
+</header>
+<div class="grid">
+  <div>
+    <div class="stage" id="stage">
+      <canvas id="cv" width="1080" height="1350"></canvas>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a swing video">
+        <div><div class="ball"></div><b>Drop your swing video here</b><span>or tap to choose one · MP4 or MOV · a few seconds to a minute</span></div>
+      </div>
+    </div>
+    <div class="ctl hide" id="player">
+      <button id="play" aria-label="Play">▶ Play</button>
+      <button id="prev" aria-label="Back one frame">◀</button>
+      <button id="next" aria-label="Forward one frame">▶</button>
+      <input type="range" id="seek" min="0" max="0" value="0" aria-label="Frame">
+      <span class="small" id="fno">frame 0</span>
+    </div>
+  </div>
+  <aside class="card">
+    <h2>Set up</h2>
+    <div class="field"><label>Your height</label>
+      <div class="row"><input type="number" id="ft" min="3" max="7" value="5" aria-label="Feet"> ft <input type="number" id="inch" min="0" max="11" value="6" aria-label="Inches"> in</div></div>
+    <div class="field"><label for="hand">You swing</label>
+      <select id="hand"><option value="R">Right-handed</option><option value="L">Left-handed</option></select></div>
+    <div class="field"><label for="qual">Tracking</label>
+      <select id="qual"><option value="heavy">Accurate (slower)</option><option value="full">Quick</option></select></div>
+    <input type="file" id="file" accept="video/*" class="hide">
+    <button class="main" id="go" disabled>Analyse swing</button>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="small msg" id="msg">Choose a video to start.</div>
+    <div id="evbox" class="hide">
+      <section><h2>Swing moments</h2>
+        <p class="small">Found automatically. If one looks off, scrub to the right frame and tap to fix it.</p>
+        <div class="small" id="evtxt"></div>
+        <div class="ev"><button data-ev="take">Set takeaway</button><button data-ev="top">Set top</button><button data-ev="imp">Set impact</button></div>
+      </section>
+      <section><h2>Export</h2>
+        <p class="small">Plays the swing once in real time and records it as a 1080 × 1350 video.</p>
+        <div class="row"><button class="main" id="rec">Export coach video</button><button id="csv">Download numbers</button></div>
+        <div class="small msg" id="recmsg"></div>
+      </section>
+    </div>
+  </aside>
+</div>
+<section class="card hide" id="results">
+  <h2 id="rtitle">Your numbers</h2>
+  <table><thead><tr><th>Check</th><th>You</th><th>Good range</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="small">Measured from one phone camera, so treat numbers as within a few degrees. Good ranges come from GolfTEC, Sportsbox AI and TPI tour data. The bright curve follows your hands; the club itself isn't tracked automatically yet.</p>
+</section>
+</main>
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const cv = $("cv"), g = cv.getContext("2d");
+const W = 1080, H = 1350, PW = 325, VW = W - PW;
+const GOOD = "#34c759", MID = "#ffd60a", BAD = "#ff453a", WHITE = "#ffffff", GREY = "#77777f";
+const LEAD_C = "#28beff", TRAIL_C = "#ff9628";
+let video = null, fps = 30, F = [], N = 0, ev = null, M = null, cur = 0, playing = false, url = null, lib = null, lm = null, lmKind = "";
+
+/* ---------- loading the video ---------- */
+const drop = $("drop"), file = $("file");
+drop.onclick = () => file.click();
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); };
+file.onchange = () => file.files[0] && load(file.files[0]);
+
+function load(f) {
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(f);
+  video = document.createElement("video");
+  video.src = url; video.muted = true; video.playsInline = true; video.preload = "auto";
+  video.onloadeddata = () => {
+    drop.classList.add("hide"); F = []; ev = null; M = null;
+    $("go").disabled = false; $("evbox").classList.add("hide"); $("results").classList.add("hide"); $("player").classList.add("hide");
+    $("msg").textContent = `Loaded ${f.name.slice(0, 40)} · ${video.duration.toFixed(1)} s. Tap Analyse swing.`;
+    drawFrame();
+  };
+  video.onerror = () => { $("msg").textContent = "That file won't play in this browser. Try an MP4."; };
+}
+
+/* ---------- pose tracking ---------- */
+async function getLandmarker() {
+  const kind = $("qual").value;
+  if (lm && lmKind === kind) return lm;
+  if (lm) { lm.close(); lm = null; }
+  $("msg").textContent = `Loading the body tracker (${kind === "heavy" ? "about 45" : "about 25"} MB, first time only)…`;
+  lib = lib || await import("./vision_bundle.mjs");
+  const files = await lib.FilesetResolver.forVisionTasks(new URL("./wasm", location.href).href);
+  const opts = d => ({ baseOptions: { modelAssetPath: new URL(kind === "heavy" ? "./pose_heavy.task" : "./pose.task", location.href).href, delegate: d }, runningMode: "VIDEO", numPoses: 1 });
+  lm = await lib.PoseLandmarker.createFromOptions(files, opts("GPU")).catch(() => lib.PoseLandmarker.createFromOptions(files, opts("CPU")));
+  lmKind = kind;
+  return lm;
+}
+function estimateFps() {
+  return new Promise(res => {
+    if (!video.requestVideoFrameCallback) return res(30);
+    const ts = []; let done = false;
+    const cb = (_, m) => { ts.push(m.mediaTime); if (ts.length < 12 && !done) video.requestVideoFrameCallback(cb); else finish(); };
+    const finish = () => { if (done) return; done = true; video.pause();
+      const d = ts.slice(1).map((t, i) => t - ts[i]).filter(x => x > 0.004).sort((a, b) => a - b);
+      const f = d.length ? 1 / d[Math.floor(d.length / 2)] : 30;
+      res([24, 25, 30, 50, 60, 120, 240].reduce((a, b) => Math.abs(b - f) < Math.abs(a - f) ? b : a)); };
+    video.currentTime = 0; video.requestVideoFrameCallback(cb); video.play().catch(() => res(30)); setTimeout(finish, 1500);
+  });
+}
+const seekTo = t => new Promise(r => { video.onseeked = () => r(); video.currentTime = t; });
+
+$("go").onclick = async () => {
+  $("go").disabled = true;
+  try {
+    const L = await getLandmarker();
+    fps = await estimateFps();
+    N = Math.floor(video.duration * fps);
+    const step = N > 900 ? 3 : N > 450 ? 2 : 1;
+    const raw = new Array(N).fill(null);
+    for (let i = 0; i < N; i += step) {
+      await seekTo((i + 0.5) / fps);
+      const r = L.detectForVideo(video, Math.round(i * 1000 / fps) + 1);
+      if (r.landmarks && r.landmarks[0]) raw[i] = { p: r.landmarks[0].map(q => [q.x * video.videoWidth, q.y * video.videoHeight, q.visibility ?? 1]), w: r.worldLandmarks[0].map(q => [q.x, q.y, q.z]) };
+      $("prog").style.width = (100 * i / N) + "%";
+      $("msg").textContent = `Tracking your body… frame ${i + 1} of ${N}`;
+    }
+    $("prog").style.width = "100%";
+    F = fill(raw);
+    if (F.filter(Boolean).length < 10) throw new Error("No golfer found in the video.");
+    analyse();
+    $("msg").textContent = `Done. ${N} frames at ${fps} fps.`;
+    $("evbox").classList.remove("hide"); $("results").classList.remove("hide"); $("player").classList.remove("hide");
+    $("seek").max = N - 1; show(ev.imp);
+  } catch (e) { $("msg").textContent = "Something went wrong: " + (e && e.message ? e.message : e); }
+  $("go").disabled = false;
+};
+
+/* fill skipped frames by interpolation, then smooth lightly */
+function fill(raw) {
+  const idx = raw.map((r, i) => r ? i : -1).filter(i => i >= 0);
+  const out = new Array(raw.length).fill(null);
+  for (let i = 0; i < raw.length; i++) {
+    let a = -1, b = -1;
+    for (const k of idx) { if (k <= i) a = k; if (k >= i) { b = k; break; } }
+    if (a < 0) a = b; if (b < 0) b = a; if (a < 0) continue;
+    const t = a === b ? 0 : (i - a) / (b - a);
+    const mix = (A, B) => A.map((q, j) => q.map((v, c) => v * (1 - t) + B[j][c] * t));
+    out[i] = { p: mix(raw[a].p, raw[b].p), w: mix(raw[a].w, raw[b].w) };
+  }
+  const sm = out.map((r, i) => {
+    if (!r) return null;
+    const nb = []; for (let k = i - 2; k <= i + 2; k++) if (out[k]) nb.push(out[k]);
+    const avg = key => r[key].map((q, j) => q.map((_, c) => nb.reduce((s, o) => s + o[key][j][c], 0) / nb.length));
+    return { p: avg("p"), w: avg("w"), rawp: r.p };
+  });
+  return sm;
+}
+
+/* ---------- geometry ---------- */
+const S = () => $("hand").value === "R" ? { sh: 12, hip: 24, knee: 26, ank: 28, lsh: 11, lhip: 23 } : { sh: 11, hip: 23, knee: 25, ank: 27, lsh: 12, lhip: 24 };
+const P = (i, j) => F[i].p[j];
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const hands = i => { const a = P(i, 15), b = P(i, 16), wa = Math.max(a[2], .05), wb = Math.max(b[2], .05); return [(a[0] * wa + b[0] * wb) / (wa + wb), (a[1] * wa + b[1] * wb) / (wa + wb)]; };
+const spine = i => { const s = mid(P(i, 11), P(i, 12)), h = mid(P(i, 23), P(i, 24)); return Math.atan2(Math.abs(s[0] - h[0]), h[1] - s[1]) * 180 / Math.PI; };
+const knee = i => { const s = S(), a = P(i, s.hip), b = P(i, s.knee), c = P(i, s.ank);
+  const u = [a[0] - b[0], a[1] - b[1]], w = [c[0] - b[0], c[1] - b[1]];
+  return 180 - Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / Math.hypot(...u) / Math.hypot(...w)))) * 180 / Math.PI; };
+const yawRaw = i => { const a = F[i].w[23], b = F[i].w[24]; return Math.atan2(a[2] - b[2], a[0] - b[0]); };
+let yaw = [], yaw0 = 0, nose0 = [0, 0], ipp = 0.18;
+const hipturn = i => (yaw0 - yaw[i]) * 180 / Math.PI * ($("hand").value === "R" ? 1 : -1);
+const headmove = i => dist(P(i, 0), nose0) * ipp;
+
+/* ---------- find takeaway, top, impact ---------- */
+function analyse() {
+  const hy = [], sp = [];
+  for (let i = 0; i < N; i++) hy[i] = hands(i)[1];
+  for (let i = 0; i < N; i++) sp[i] = i ? dist(hands(i), hands(i - 1)) : 0;
+  const spS = sp.map((_, i) => { let s = 0, n = 0; for (let k = i - 2; k <= i + 2; k++) if (sp[k] != null) { s += sp[k]; n++; } return s / n; });
+  // impact: lowest hands near the fastest hand movement in the clip
+  let fast = 0; for (let i = 1; i < N; i++) if (spS[i] > spS[fast]) fast = i;
+  let low = fast, w = Math.round(fps * 0.4);
+  for (let i = Math.max(0, fast - w); i < Math.min(N, fast + w); i++) if (hy[i] > hy[low]) low = i;
+  const imp = Math.min(N - 1, low + Math.round(fps * 0.05)); // hands bottom out just before the club reaches the ball
+  // top: highest hands in the 3 s before impact
+  let top = Math.max(0, imp - 1);
+  for (let i = Math.max(0, imp - Math.round(3 * fps)); i < imp; i++) if (hy[i] < hy[top]) top = i;
+  // takeaway: walking back from the top, the end of the last still moment
+  const still = Math.max(1.2, 0.004 * video.videoHeight);
+  // takeaway: the last moment before the top when the hands were still down at address height
+  const w3 = Math.max(0, top - Math.round(3 * fps));
+  let lo = w3; for (let i = w3; i < top; i++) if (hy[i] > hy[lo]) lo = i;
+  const tol = 0.004 * video.videoHeight;
+  let take = lo; for (let i = lo; i < top; i++) if (hy[i] >= hy[lo] - tol) take = i;
+  ev = { take, top, imp };
+  compute();
+}
+function compute() {
+  const s = S();
+  const addr = []; for (let k = Math.max(0, ev.take - 5); k < ev.take; k++) addr.push(k); if (!addr.length) addr.push(ev.take);
+  const heightIn = (+$("ft").value || 5) * 12 + (+$("inch").value || 0);
+  const chain = addr.reduce((t, i) => t + dist(P(i, s.sh), P(i, s.hip)) + dist(P(i, s.hip), P(i, s.knee)) + dist(P(i, s.knee), P(i, s.ank)), 0) / addr.length;
+  ipp = 0.779 * heightIn / chain;
+  yaw = []; let prev = 0;
+  for (let i = 0; i < N; i++) { let y = yawRaw(i); while (y - prev > Math.PI) y -= 2 * Math.PI; while (y - prev < -Math.PI) y += 2 * Math.PI; yaw[i] = prev = y; }
+  yaw0 = addr.reduce((t, i) => t + yaw[i], 0) / addr.length;
+  nose0 = [addr.reduce((t, i) => t + P(i, 0)[0], 0) / addr.length, addr.reduce((t, i) => t + P(i, 0)[1], 0) / addr.length];
+  const avg = (f, c) => { let t = 0, n = 0; for (let k = c - 1; k <= c + 1; k++) if (k >= 0 && k < N) { t += f(k); n++; } return t / n; };
+  let headMax = 0; for (let i = ev.take; i <= ev.imp; i++) headMax = Math.max(headMax, headmove(i));
+  M = {
+    spA: addr.reduce((t, i) => t + spine(i), 0) / addr.length, spT: avg(spine, ev.top), spI: avg(spine, ev.imp),
+    kA: addr.reduce((t, i) => t + knee(i), 0) / addr.length, hipT: avg(hipturn, ev.top), hipI: -avg(hipturn, ev.imp),
+    head: headMax, back: (ev.top - ev.take) / fps, down: (ev.imp - ev.top) / fps
+  };
+  M.ratio = M.back / Math.max(M.down, 1 / fps);
+  $("evtxt").textContent = `Takeaway ${ev.take} · Top ${ev.top} · Impact ${ev.imp} (frames)`;
+  table(); drawFrame();
+}
+const band = (v, g, o) => v >= g[0] && v <= g[1] ? GOOD : v >= o[0] && v <= o[1] ? MID : BAD;
+function checks() {
+  return [
+    ["Setup lean", `${M.spA.toFixed(0)}°`, "35–45°", band(M.spA, [35, 45], [30, 50]), ev.take],
+    ["Knee bend at setup", `${M.kA.toFixed(0)}°`, "15–30°", band(M.kA, [15, 30], [10, 35]), ev.take],
+    ["Hip turn at top", `${M.hipT.toFixed(0)}°`, "35–60°", band(M.hipT, [35, 60], [25, 35]), ev.top],
+    ["Posture kept at impact", `${M.spA.toFixed(0)}° → ${M.spI.toFixed(0)}°`, "within 5°", band(Math.abs(M.spA - M.spI), [0, 5], [5, 10]), ev.imp],
+    ["Hips open at impact", `${M.hipI.toFixed(0)}°`, "30–45°", band(M.hipI, [30, 45], [20, 55]), ev.imp],
+    ["Head movement", `${M.head.toFixed(1)} in`, "under 2 in", band(M.head, [0, 2], [2, 3]), ev.imp],
+    ["Tempo back : down", `${M.ratio.toFixed(1)} : 1`, "3 : 1 (2.5–3.5)", band(M.ratio, [2.5, 3.5], [2, 4]), ev.imp],
+  ];
+}
+function table() {
+  const c = checks(), n = c.filter(x => x[3] === GOOD).length;
+  $("rtitle").textContent = `Your numbers · ${n} of ${c.length} in the green`;
+  $("rows").innerHTML = c.map(x => `<tr><td><span class="dot" style="background:${x[3]}"></span>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join("") +
+    `<tr><td>Backswing / downswing</td><td>${M.back.toFixed(2)} s / ${M.down.toFixed(2)} s</td><td>tour ~0.75 s / 0.25 s</td></tr>`;
+}
+
+/* ---------- live colours ---------- */
+function phase(i) {
+  if (!ev) return "";
+  const t = Math.round(fps * 0.2);
+  if (i < ev.take - Math.round(fps * 0.5)) return "Getting set";
+  if (i < ev.take) return "Address";
+  if (i < ev.top - t) return "Backswing";
+  if (i < ev.top + t) return "Top";
+  if (i < ev.imp - 1) return "Downswing";
+  if (i <= ev.imp + 2) return "Impact";
+  return "Follow-through";
+}
+function liveCol(kind, i) {
+  const ph = phase(i);
+  if (ph === "Getting set" || ph === "Follow-through") return WHITE;
+  if (kind === "spine") return ph === "Address" ? band(spine(i), [35, 45], [30, 50]) : band(Math.abs(spine(i) - M.spA), [0, 5], [5, 10]);
+  if (kind === "knee") return ["Address", "Backswing", "Top"].includes(ph) ? band(knee(i), [15, 30], [10, 35]) : band(knee(i), [10, 40], [5, 50]);
+  if (kind === "hip") { if (ph === "Top") return band(hipturn(i), [35, 60], [25, 35]); if (ph === "Impact") return band(-hipturn(i), [30, 45], [20, 55]); return WHITE; }
+  if (kind === "head") return band(headmove(Math.min(i, ev.imp)), [0, 2], [2, 3]);
+  if (kind === "tempo") return i < ev.imp ? WHITE : band(M.ratio, [2.5, 3.5], [2, 4]);
+  return WHITE;
+}
+
+/* ---------- drawing ---------- */
+const BONES = [[11, 12], [23, 24], [11, 23], [12, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
+const JOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+function rr(x, y, w, h, r, fill) { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); }
+function drawFrame() {
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+  if (!video) return;
+  const vw = video.videoWidth, vh = video.videoHeight, sc = Math.min(VW / vw, H / vh), ox = (VW - vw * sc) / 2, oy = (H - vh * sc) / 2;
+  g.drawImage(video, ox, oy, vw * sc, vh * sc);
+  const T = p => [ox + p[0] * sc, oy + p[1] * sc];
+  const i = cur;
+  if (F.length && F[i]) {
+    const lead = $("hand").value === "R" ? 1 : 0; // odd indices = left side
+    // hands path comet
+    if (ev) {
+      const from = Math.max(ev.take - 2, i - Math.round(fps));
+      for (let k = Math.max(from, 1); k <= i; k++) {
+        const t = 1 - (i - k) / (fps + 1);
+        g.strokeStyle = "#fffb28"; g.lineWidth = 2 + 8 * t; g.lineCap = "round";
+        g.beginPath(); g.moveTo(...T(hands(k - 1))); g.lineTo(...T(hands(k))); g.stroke();
+      }
+    }
+    g.lineCap = "round";
+    for (const [a, b] of BONES) {
+      const col = a % 2 && b % 2 ? (lead ? LEAD_C : TRAIL_C) : (!(a % 2) && !(b % 2) ? (lead ? TRAIL_C : LEAD_C) : "#ffffff");
+      g.strokeStyle = "#000c"; g.lineWidth = 9; g.beginPath(); g.moveTo(...T(P(i, a))); g.lineTo(...T(P(i, b))); g.stroke();
+      g.strokeStyle = col; g.lineWidth = 5; g.stroke();
+    }
+    const hp = mid(P(i, 23), P(i, 24)), sp = mid(P(i, 11), P(i, 12));
+    g.strokeStyle = "#fff"; g.lineWidth = 3; g.beginPath(); g.moveTo(...T(hp)); g.lineTo(...T([sp[0] + (sp[0] - hp[0]) * .25, sp[1] + (sp[1] - hp[1]) * .25])); g.stroke();
+    for (const j of JOINTS) {
+      const [x, y] = T(P(i, j));
+      g.fillStyle = "#000"; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill();
+      g.fillStyle = (j % 2 ? lead : !lead) ? LEAD_C : TRAIL_C; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill();
+    }
+  }
+  panel(i);
+  if (ev && M) flash(i);
+}
+function panel(i) {
+  const x0 = VW + 22, w = PW - 44;
+  g.fillStyle = "#101216"; g.fillRect(VW, 0, PW, H);
+  g.fillStyle = "#fff"; g.font = "800 44px 'Barlow Condensed',Inter,sans-serif"; g.textBaseline = "top"; g.textAlign = "left";
+  g.fillText("GOLF", x0, 32);
+  g.fillStyle = "#9696a0"; g.font = "400 16px Inter,sans-serif"; g.fillText("Full swing · down the line", x0, 82);
+  rr(x0, 116, w, 44, 10, "#282c34");
+  g.fillStyle = "#ffd60a"; g.font = "600 22px Inter,sans-serif"; g.fillText((phase(i) || "Not analysed").toUpperCase(), x0 + 14, 127);
+  let y = 186;
+  g.fillStyle = "#9696a0"; g.font = "400 16px Inter,sans-serif"; g.fillText("LIVE", x0, y); y += 26;
+  const ok = ev && M && F[i];
+  const bs = ok && i >= ev.take ? (Math.min(i, ev.top) - ev.take) / fps : null, ds = ok && i >= ev.top ? (Math.min(i, ev.imp) - ev.top) / fps : null;
+  const preAddr = !ok || phase(i) === "Getting set";
+  const hip = () => { const v = hipturn(Math.min(i, ev.imp)); return `${Math.abs(v).toFixed(0)}° ${v >= 0 ? "back" : "open"}`; };
+  const live = ok ? [
+    ["Spine lean", `${spine(i).toFixed(0)}°`, liveCol("spine", i)],
+    ["Trail knee bend", `${knee(i).toFixed(0)}°`, liveCol("knee", i)],
+    ["Hip turn", preAddr ? "–" : hip(), liveCol("hip", i)],
+    ["Head moved", preAddr ? "–" : `${headmove(Math.min(i, ev.imp)).toFixed(1)} in`, liveCol("head", i)],
+    ["Backswing", bs == null ? "–" : `${bs.toFixed(2)} s`, liveCol("tempo", i)],
+    ["Downswing", ds == null ? "–" : `${ds.toFixed(2)} s`, liveCol("tempo", i)]] :
+    ["Spine lean", "Trail knee bend", "Hip turn", "Head moved", "Backswing", "Downswing"].map(l => [l, "–", WHITE]);
+  for (const [lab, val, col] of live) {
+    g.fillStyle = "#cdcdd4"; g.font = "500 19px Inter,sans-serif"; g.textAlign = "left"; g.fillText(lab, x0, y + 8);
+    g.font = "700 30px Inter,sans-serif"; g.textAlign = "right";
+    if (col !== WHITE) { const tw = g.measureText(val).width; rr(x0 + w - tw - 12, y - 2, tw + 18, 40, 8, col + "38"); }
+    g.fillStyle = col; g.fillText(val, x0 + w, y + 1); y += 52;
+  }
+  g.textAlign = "left"; g.fillStyle = "#8c8c96"; g.font = "400 15px Inter,sans-serif"; g.fillText("green good · yellow close · red fix", x0, y - 6); y += 20;
+  g.fillStyle = "#32363e"; g.fillRect(x0, y, w, 2); y += 18;
+  g.fillStyle = "#9696a0"; g.font = "400 16px Inter,sans-serif"; g.fillText("CHECKS", x0, y); y += 30;
+  if (ok) for (const [lab, val, , col, at] of checks()) {
+    const known = i >= at, pass = col === GOOD, midc = col === MID;
+    const c = known ? col : GREY;
+    g.fillStyle = c; g.beginPath(); g.arc(x0 + 14, y + 14, 13, 0, 7); g.fill();
+    if (known) { g.strokeStyle = "#fff"; g.lineWidth = 4; g.beginPath();
+      if (pass) { g.moveTo(x0 + 7, y + 14); g.lineTo(x0 + 12, y + 20); g.lineTo(x0 + 22, y + 8); } else if (midc) { g.moveTo(x0 + 7, y + 14); g.lineTo(x0 + 21, y + 14); } else { g.moveTo(x0 + 8, y + 8); g.lineTo(x0 + 20, y + 20); g.moveTo(x0 + 8, y + 20); g.lineTo(x0 + 20, y + 8); }
+      g.stroke(); }
+    g.fillStyle = known ? "#fff" : "#82828a"; g.font = "500 19px Inter,sans-serif"; g.fillText(lab, x0 + 38, y);
+    g.fillStyle = known ? "#aaaab2" : "#64646c"; g.font = "400 16px Inter,sans-serif"; g.fillText(known ? val : "…", x0 + 38, y + 25);
+    y += 62;
+  }
+  g.fillStyle = LEAD_C; g.font = "400 16px Inter,sans-serif"; g.fillText("●", x0, H - 70); g.fillStyle = "#c8c8cd"; g.fillText("lead side", x0 + 20, H - 70);
+  g.fillStyle = TRAIL_C; g.fillText("●", x0 + 120, H - 70); g.fillStyle = "#c8c8cd"; g.fillText("trail side", x0 + 140, H - 70);
+  g.fillStyle = "#fffb28"; g.fillText("━", x0, H - 44); g.fillStyle = "#c8c8cd"; g.fillText("hands path", x0 + 24, H - 44);
+}
+function flash(i) {
+  const start = Math.min(ev.imp + Math.round(fps), N - Math.round(fps));
+  if (i < start || i > start + Math.round(fps)) return;
+  const c = checks(), n = c.filter(x => x[3] === GOOD).length, bad = c.filter(x => x[3] !== GOOD).map(x => x[0]);
+  const a = Math.min(1, (i - start + 1) / 4);
+  g.globalAlpha = 0.9 * a; rr(40, 900, VW - 80, 320, 28, "#0a0a0e"); g.globalAlpha = 1;
+  g.strokeStyle = "#ffd60a"; g.lineWidth = (i - start) % 10 < 5 ? 4 : 2; g.beginPath(); g.roundRect(40, 900, VW - 80, 320, 28); g.stroke();
+  g.textAlign = "center"; g.fillStyle = "#ffd60a"; g.font = "600 22px Inter,sans-serif"; g.fillText("SWING RESULT", VW / 2, 940);
+  g.fillStyle = "#fff"; g.font = "800 64px 'Barlow Condensed',Inter,sans-serif"; g.fillText(`${n} of ${c.length} in the green`, VW / 2, 980);
+  g.fillStyle = "#dcdce1"; g.font = "500 19px Inter,sans-serif"; g.fillText(`Tempo ${M.ratio.toFixed(1)} : 1  ·  Hip turn ${M.hipT.toFixed(0)}°`, VW / 2, 1070);
+  g.fillStyle = BAD; g.fillText(bad.length ? "Work on: " + bad.slice(0, 2).join(", ").toLowerCase() : "Everything in the green", VW / 2, 1115);
+  g.textAlign = "left";
+}
+
+/* ---------- player ---------- */
+async function show(i) {
+  cur = Math.max(0, Math.min(N - 1, i)); $("seek").value = cur; $("fno").textContent = `frame ${cur}`;
+  await seekTo((cur + 0.5) / fps); drawFrame();
+}
+$("seek").oninput = e => show(+e.target.value);
+$("prev").onclick = () => show(cur - 1);
+$("next").onclick = () => show(cur + 1);
+function loop() {
+  if (!playing) return;
+  cur = Math.min(N - 1, Math.floor(video.currentTime * fps)); $("seek").value = cur; $("fno").textContent = `frame ${cur}`;
+  drawFrame();
+  if (video.ended || cur >= N - 1) { stop(); return; }
+  requestAnimationFrame(loop);
+}
+function stop() { playing = false; video.pause(); $("play").textContent = "▶ Play"; }
+async function play() { if (cur >= N - 1) await show(0); playing = true; $("play").textContent = "❚❚ Pause"; await video.play(); requestAnimationFrame(loop); }
+$("play").onclick = () => playing ? stop() : play();
+document.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { if (!ev) return; ev[b.dataset.ev] = cur; if (ev.take < ev.top && ev.top < ev.imp) compute(); else $("evtxt").textContent = "Takeaway must come before top, and top before impact."; });
+$("ft").onchange = $("inch").onchange = $("hand").onchange = () => ev && compute();
+
+/* ---------- export ---------- */
+async function save(name, blob) {
+  let dl = null; try { dl = window.claude ? await window.claude.use("downloads") : null; } catch { dl = null; }
+  if (!dl) { // running on its own: a normal browser download
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    $("recmsg").textContent = "Saved " + name; return; }
+  try { await dl.save({ filename: name, data: blob }); $("recmsg").textContent = "Saved " + name; } catch (e) { $("recmsg").textContent = e && e.code === "declined" ? "Save cancelled." : "Couldn't save: " + ((e && (e.message || e.code)) || e); }
+}
+let actx, asrc;
+$("rec").onclick = async () => {
+  if (!M) return;
+  const type = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+  if (!type) { $("recmsg").textContent = "This browser can't record video. Try Chrome or Edge."; return; }
+  const stream = cv.captureStream(fps);
+  try { actx = actx || new AudioContext(); asrc = asrc || actx.createMediaElementSource(video); const dest = actx.createMediaStreamDestination(); asrc.connect(dest); asrc.connect(actx.destination); dest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); video.muted = false; } catch { }
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 }), parts = [];
+  rec.ondataavailable = e => e.data.size && parts.push(e.data);
+  rec.onstop = () => { video.muted = true; const ext = type.includes("mp4") ? "mp4" : "webm"; save(`swing-coach.${ext}`, new Blob(parts, { type: type.split(";")[0] })); };
+  $("rec").disabled = true; $("recmsg").textContent = "Recording… let it play through.";
+  await show(0); rec.start(); await play();
+  const wait = () => playing ? setTimeout(wait, 100) : (rec.stop(), $("rec").disabled = false);
+  wait();
+};
+$("csv").onclick = () => {
+  if (!M) return;
+  const head = "frame,time_s,phase,spine_lean_deg,trail_knee_deg,hip_turn_deg,head_moved_in,hands_x,hands_y";
+  const rows = F.map((r, i) => r ? [i, (i / fps).toFixed(3), phase(i), spine(i).toFixed(1), knee(i).toFixed(1), hipturn(i).toFixed(1), headmove(i).toFixed(2), ...hands(i).map(v => v.toFixed(1))].join(",") : "").filter(Boolean);
+  save("swing-numbers.csv", new Blob([head + "\n" + rows.join("\n")], { type: "text/csv" }));
+};
+drawFrame();
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
