@@ -8,8 +8,12 @@ self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Prom
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   if (e.request.mode === "navigate") {
-    e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(VERSION).then(k => k.put("./index.html", c)); return r; })
-      .catch(() => caches.match("./index.html")));
+    const path = new URL(e.request.url).pathname, isShell = path.endsWith("/") || path.endsWith("/index.html");
+    e.respondWith(fetch(e.request).then(r => {
+      if (!r.ok) return caches.match("./index.html").then(c => c || r); // never keep a server error as the offline page
+      if (isShell) { const c = r.clone(); e.waitUntil(caches.open(VERSION).then(k => k.put("./index.html", c)).catch(() => {})); }
+      return r;
+    }).catch(() => caches.match("./index.html")));
     return;
   }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request)));

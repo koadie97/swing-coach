@@ -26,7 +26,7 @@ header p{margin:0;color:var(--muted);max-width:60ch}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
 .stage{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:1080/1350;margin-inline:auto;width:min(100%,calc(82vh * 1080 / 1350))}
 .stage canvas{width:100%;height:100%;display:block}
-.drop{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,#1d6b50,#0a271f 70%);cursor:pointer}
+.drop{position:absolute;inset:0;overflow:auto;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(circle at 50% 35%,#1d6b50,#0a271f 70%);cursor:pointer}
 .drop.over{outline:3px dashed var(--acc);outline-offset:-14px}
 .drop b{display:block;font:800 34px/1.05 "Barlow Condensed",sans-serif;margin:14px 0 6px}
 .drop span{color:var(--muted)}
@@ -153,6 +153,7 @@ function load(f) {
     drop.classList.add("hide"); F = []; ev = null; M = null;
     $("go").disabled = false; $("evbox").classList.add("hide"); $("results").classList.add("hide"); $("player").classList.add("hide");
     $("msg").textContent = `Loaded ${f.name.slice(0, 40)} · ${v.duration.toFixed(1)} s. Tap Analyse swing.`;
+    $("go").scrollIntoView({ behavior: "smooth", block: "center" });
     drawFrame();
   };
   v.onloadedmetadata = () => {
