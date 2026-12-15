@@ -88,7 +88,7 @@ section{margin-top:20px}
       <select id="hand"><option value="R">Right-handed</option><option value="L">Left-handed</option></select></div>
     <div class="field"><label for="qual">Tracking</label>
       <select id="qual"><option value="heavy">Accurate (slower)</option><option value="full">Quick</option></select></div>
-    <input type="file" id="file" accept="video/*" class="hide">
+    <input type="file" id="file" accept="video/*,.mov,.mp4,.m4v" class="hide">
     <button class="main" id="go" disabled>Analyse swing</button>
     <div class="bar"><i id="prog"></i></div>
     <div class="small msg" id="msg">Choose a video to start.</div>
@@ -132,17 +132,41 @@ file.onchange = () => file.files[0] && load(file.files[0]);
 
 function load(f) {
   if (url) URL.revokeObjectURL(url);
+  if (video) { video.removeAttribute("src"); video.load(); video.remove(); }
   url = URL.createObjectURL(f);
-  video = document.createElement("video");
-  video.src = url; video.muted = true; video.playsInline = true; video.preload = "auto";
-  video.onloadeddata = () => {
+  const v = video = document.createElement("video");
+  // iPhones only load a video properly when it is on the page, muted, inline and told to load.
+  v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = "auto";
+  v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); v.setAttribute("muted", "");
+  v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none";
+  document.body.appendChild(v);
+  $("msg").textContent = `Opening ${f.name.slice(0, 40)}…`;
+  let ready = false, timer = 0;
+  const fail = text => { if (video !== v) return; ready = true; clearTimeout(timer); $("msg").textContent = text; };
+  const done = () => {
+    if (ready || video !== v || v.readyState < 2) return;
+    if (!v.videoWidth || !v.videoHeight) return fail(HEVC_MSG);
+    ready = true; clearTimeout(timer);
     drop.classList.add("hide"); F = []; ev = null; M = null;
     $("go").disabled = false; $("evbox").classList.add("hide"); $("results").classList.add("hide"); $("player").classList.add("hide");
-    $("msg").textContent = `Loaded ${f.name.slice(0, 40)} · ${video.duration.toFixed(1)} s. Tap Analyse swing.`;
+    $("msg").textContent = `Loaded ${f.name.slice(0, 40)} · ${v.duration.toFixed(1)} s. Tap Analyse swing.`;
     drawFrame();
   };
-  video.onerror = () => { $("msg").textContent = "That file won't play in this browser. Try an MP4."; };
+  v.onloadedmetadata = () => {
+    if (video !== v) return;
+    if (!v.videoWidth || !v.videoHeight) return fail(HEVC_MSG);
+    if (v.readyState < 2) v.currentTime = 0.001; // nudge the phone to decode the first frame
+  };
+  v.onloadeddata = done; v.oncanplay = done; v.onseeked = done;
+  v.onerror = () => fail(v.error && v.error.code === 4 ? HEVC_MSG : "That video couldn't be opened. Try choosing it again, or try a shorter clip.");
+  timer = setTimeout(() => {
+    if (ready || video !== v) return;
+    v.play().then(() => v.pause()).catch(() => {}); // last nudge for Safari
+    timer = setTimeout(() => { if (!ready && video === v) $("msg").textContent = "Still opening the video… If nothing happens, trim it to just the swing in the Photos app and try again."; }, 6000);
+  }, 4000);
+  v.src = url; v.load();
 }
+const HEVC_MSG = "This browser can't show that video. It's probably an iPhone video in HEVC format. Try the app in Safari, or on the iPhone go to Settings > Camera > Formats, pick Most Compatible, and film again.";
 
 /* ---------- pose tracking ---------- */
 async function getLandmarker() {

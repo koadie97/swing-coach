@@ -1,5 +1,5 @@
 // Swing Coach offline cache: app shell + tracker files. Bump VERSION when files change.
-const VERSION = "swing-coach-v1";
+const VERSION = "swing-coach-v2";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./vision_bundle.mjs",
   "./wasm/vision_wasm_internal.js", "./wasm/vision_wasm_internal.wasm", "./pose.task", "./pose_heavy.task"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
