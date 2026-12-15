@@ -30,6 +30,7 @@ header p{margin:0;color:var(--muted);max-width:60ch}
 .drop.over{outline:3px dashed var(--acc);outline-offset:-14px}
 .drop b{display:block;font:800 34px/1.05 "Barlow Condensed",sans-serif;margin:14px 0 6px}
 .drop span{color:var(--muted)}
+.dropmsg{margin:16px auto 0;max-width:34ch;font-weight:600;color:#ffe08a;min-height:1.2em}
 .ball{width:84px;height:84px;border-radius:50%;margin:0 auto;background:radial-gradient(circle at 35% 30%,#fff,#dfe5e1 55%,#aab4ae);box-shadow:0 14px 30px #0007}
 label{display:block;font-weight:600;font-size:14px;margin:0 0 6px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -69,7 +70,7 @@ section{margin-top:20px}
     <div class="stage" id="stage">
       <canvas id="cv" width="1080" height="1350"></canvas>
       <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a swing video">
-        <div><div class="ball"></div><b>Drop your swing video here</b><span>or tap to choose one · MP4 or MOV · a few seconds to a minute</span></div>
+        <div><div class="ball"></div><b>Drop your swing video here</b><span>or tap to choose one · MP4 or MOV · a few seconds to a minute</span><p id="dropmsg" class="dropmsg" role="status" aria-live="polite"></p></div>
       </div>
     </div>
     <div class="ctl hide" id="player">
@@ -128,7 +129,9 @@ drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefau
 drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); };
-file.onchange = () => file.files[0] && load(file.files[0]);
+file.onchange = () => { const f = file.files[0]; if (f) load(f); file.value = ""; };
+// Show status messages inside the drop area too, so phone users see them without scrolling.
+new MutationObserver(() => { $("dropmsg").textContent = $("msg").textContent === "Choose a video to start." ? "" : $("msg").textContent; }).observe($("msg"), { childList: true, characterData: true, subtree: true });
 
 function load(f) {
   if (url) URL.revokeObjectURL(url);
