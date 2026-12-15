@@ -3,6 +3,7 @@ id: offline-cache
 name: Offline cache
 paths:
   - "sw.js"
+  - "index.html"
 ---
 
 The service worker stores the app and its large tracker files so the app works offline. Mistakes here can leave people stuck on an old version.

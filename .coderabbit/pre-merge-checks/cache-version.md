@@ -1,14 +1,6 @@
 ---
 id: cache-version
 name: Cache version bumped
-paths:
-  - "index.html"
-  - "manifest.json"
-  - "icon-*.png"
-  - "vision_bundle.mjs"
-  - "wasm/**"
-  - "*.task"
-  - "sw.js"
 mode: warning
 ---
 

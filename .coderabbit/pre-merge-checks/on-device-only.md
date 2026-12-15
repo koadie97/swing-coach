@@ -1,9 +1,6 @@
 ---
 id: on-device-only
 name: Swing data stays on device
-paths:
-  - "index.html"
-  - "sw.js"
 mode: warning
 ---
 
